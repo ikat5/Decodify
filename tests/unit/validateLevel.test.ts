@@ -42,8 +42,25 @@ describe('validateLevel', () => {
   });
 
   it('rejects an unknown tile kind', () => {
-    const { errors } = validateLevel(level({ legend: { '#': 'lava' } }));
+    const { errors } = validateLevel(level({ legend: { '#': 'quicksand' } }));
     expect(errors.join('\n')).toContain('unknown tile kind');
+  });
+
+  it('accepts ice and icicle tiles but not a spawn inside ice', () => {
+    const icy = {
+      legend: { '#': 'solid', I: 'ice', V: 'icicle' },
+      map: ['#VVV#', '#...#', '#...#', '#III#'],
+    };
+    expect(validateLevel(level(icy)).errors).toEqual([]);
+    const buried = validateLevel(level({ ...icy, playerStart: { x: 1, y: 3 } }));
+    expect(buried.errors.join('\n')).toContain('inside a solid tile');
+  });
+
+  it('accepts lava tiles', () => {
+    const { errors } = validateLevel(
+      level({ legend: { '#': 'solid', '~': 'lava' }, map: ['#####', '#...#', '#...#', '#~~~#'] }),
+    );
+    expect(errors).toEqual([]);
   });
 
   it('warns about objects outside the map', () => {

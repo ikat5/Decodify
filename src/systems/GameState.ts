@@ -14,11 +14,14 @@ class GameState {
   /** Coins collected in the current level (saved as the level best). */
   levelCoins = 0;
   currentLevelId = '';
+  /** Last checkpoint touched, in pixels. Deaths respawn here; restarts clear it. */
+  checkpoint: { levelId: string; x: number; y: number } | null = null;
 
   startRun(levelId: string): void {
     this.lives = 3;
     this.coins = 0;
     this.score = 0;
+    this.checkpoint = null;
     this.startLevel(levelId);
   }
 
@@ -26,6 +29,22 @@ class GameState {
   startLevel(levelId: string): void {
     this.currentLevelId = levelId;
     this.levelCoins = 0;
+    if (this.checkpoint?.levelId !== levelId) this.checkpoint = null;
+  }
+
+  setCheckpoint(x: number, y: number): void {
+    this.checkpoint = { levelId: this.currentLevelId, x, y };
+  }
+
+  clearCheckpoint(): void {
+    this.checkpoint = null;
+  }
+
+  /** Top lives back up to the starting three (never lowers them). */
+  refillLives(): void {
+    if (this.lives >= 3) return;
+    this.lives = 3;
+    bus.emit('lives:changed', { lives: this.lives });
   }
 
   addCoin(): void {
@@ -53,6 +72,7 @@ class GameState {
     this.score = 0;
     this.levelCoins = 0;
     this.currentLevelId = '';
+    this.checkpoint = null;
   }
 }
 

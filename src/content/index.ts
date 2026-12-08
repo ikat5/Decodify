@@ -1,5 +1,11 @@
 import { registerEntity } from '@/core/Registry';
+import { Checkpoint } from '@/entities/Checkpoint';
 import { Coin } from '@/entities/Coin';
+import { CrumblePlatform } from '@/entities/CrumblePlatform';
+import { Crystal } from '@/entities/Crystal';
+import { createCave, createCrystals, createIcefall } from '@/entities/Decor';
+import { WindZone } from '@/entities/WindZone';
+import { FallingRock } from '@/entities/FallingRock';
 import { Goal } from '@/entities/Goal';
 import { MovingPlatform } from '@/entities/MovingPlatform';
 import { Npc } from '@/entities/Npc';
@@ -23,7 +29,12 @@ import { Walker } from '@/entities/enemies/Walker';
 
 registerEntity('coin', (scene, spec) => new Coin(scene, spec.x, spec.y));
 
-registerEntity('enemy.walker', (scene, spec) => new Walker(scene, spec.x, spec.y));
+registerEntity('enemy.walker', (scene, spec) => {
+  const walker = new Walker(scene, spec.x, spec.y);
+  // Optional `"speed"` (px/s) makes a faster guard.
+  if (typeof spec.speed === 'number') walker.speed = spec.speed;
+  return walker;
+});
 
 registerEntity('goal', (scene, spec) => new Goal(scene, spec.x, spec.y));
 
@@ -32,8 +43,49 @@ registerEntity('platform.moving', (scene, spec) => {
     dx: Number(spec.dx ?? 0),
     dy: Number(spec.dy ?? 0),
     speed: Number(spec.speed ?? 80),
+    ice: spec.ice === true,
   });
 });
+
+registerEntity('checkpoint', (scene, spec) => new Checkpoint(scene, spec.x, spec.y));
+
+registerEntity('platform.crumble', (scene, spec) => {
+  return new CrumblePlatform(scene, spec.x, spec.y, {
+    holdMs: typeof spec.holdMs === 'number' ? spec.holdMs : undefined,
+    respawnMs: typeof spec.respawnMs === 'number' ? spec.respawnMs : undefined,
+    ice: spec.ice === true,
+  });
+});
+
+registerEntity('hazard.rock', (scene, spec) => {
+  return new FallingRock(scene, spec.x, spec.y, {
+    period: typeof spec.period === 'number' ? spec.period : undefined,
+    delay: typeof spec.delay === 'number' ? spec.delay : undefined,
+    range: typeof spec.range === 'number' ? spec.range : undefined,
+    ice: spec.ice === true,
+  });
+});
+
+registerEntity('crystal', (scene, spec) => new Crystal(scene, spec.x, spec.y));
+
+registerEntity('zone.wind', (scene, spec) => {
+  return new WindZone(scene, spec.x, spec.y, {
+    w: Number(spec.w ?? 4),
+    h: Number(spec.h ?? 4),
+    force: Number(spec.force ?? 80),
+    period: typeof spec.period === 'number' ? spec.period : undefined,
+    delay: typeof spec.delay === 'number' ? spec.delay : undefined,
+    storm: spec.storm === true,
+  });
+});
+
+registerEntity('deco.icefall', (scene, spec) =>
+  createIcefall(scene, spec.x, spec.y, Number(spec.h ?? 6)),
+);
+registerEntity('deco.cave', (scene, spec) =>
+  createCave(scene, spec.x, spec.y, Number(spec.w ?? 8), Number(spec.h ?? 6)),
+);
+registerEntity('deco.crystals', (scene, spec) => createCrystals(scene, spec.x, spec.y));
 
 registerEntity('npc.keeper', (scene, spec) => {
   return new Npc(scene, spec.x, spec.y, {

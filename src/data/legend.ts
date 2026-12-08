@@ -3,7 +3,20 @@ import type { LevelDef, TileKind } from '../types';
 /** Characters that mean "nothing here" and never need a legend entry. */
 export const EMPTY_CHARS = new Set(['.', ' ', '_']);
 
-export const TILE_KINDS: TileKind[] = ['solid', 'oneway', 'spike', 'spring'];
+export const TILE_KINDS: TileKind[] = [
+  'solid',
+  'oneway',
+  'spike',
+  'spring',
+  'lava',
+  'ice',
+  'icicle',
+];
+
+/** Tiles with full collision. `ice` is solid but slippery. */
+export function isSolidKind(kind: TileKind | null): boolean {
+  return kind === 'solid' || kind === 'ice';
+}
 
 /** Resolve one map character to a tile kind, or null for empty. */
 export function kindForChar(level: LevelDef, char: string): TileKind | null {

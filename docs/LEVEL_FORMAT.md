@@ -60,18 +60,18 @@ Objects are placed in tile units and may sit on empty tiles.
 
 ## Top-level fields
 
-| Field         | Type                           | Required | Notes                                                      |
-| ------------- | ------------------------------ | -------- | ---------------------------------------------------------- |
-| `id`          | string                         | yes      | Unique. Shown on level-select cards and saved as the key.  |
-| `world`       | number                         | yes      | Groups levels in level select.                             |
-| `name`        | string                         | yes      | Display name.                                              |
-| `theme`       | `"meadow" \| "cave" \| "dusk"` | no       | Defaults to `"meadow"`. Unknown themes fall back silently. |
-| `tileSize`    | number                         | no       | Defaults to `32`. Change only if you know why.             |
-| `playerStart` | `{ x, y }`                     | yes      | Tile coordinates. Must not be inside a solid tile.         |
-| `legend`      | `{ "<char>": "<kind>" }`       | yes      | Maps map characters to tile kinds.                         |
-| `map`         | string[]                       | yes      | Rows of equal length. Max 400×400.                         |
-| `objects`     | object[]                       | no       | Everything that is not a tile.                             |
-| `hint`        | string                         | no       | Toast shown for a few seconds on entry.                    |
+| Field         | Type                                                     | Required | Notes                                                                                                                                  |
+| ------------- | -------------------------------------------------------- | -------- | -------------------------------------------------------------------------------------------------------------------------------------- |
+| `id`          | string                                                   | yes      | Unique. Shown on level-select cards and saved as the key.                                                                              |
+| `world`       | number                                                   | yes      | Groups levels in level select.                                                                                                         |
+| `name`        | string                                                   | yes      | Display name.                                                                                                                          |
+| `theme`       | `"meadow" \| "cave" \| "dusk" \| "fortress" \| "frozen"` | no       | Defaults to `"meadow"`. Unknown themes fall back silently. `fortress` draws stone bricks; `frozen` draws snow, peaks and falling snow. |
+| `tileSize`    | number                                                   | no       | Defaults to `32`. Change only if you know why.                                                                                         |
+| `playerStart` | `{ x, y }`                                               | yes      | Tile coordinates. Must not be inside a solid tile.                                                                                     |
+| `legend`      | `{ "<char>": "<kind>" }`                                 | yes      | Maps map characters to tile kinds.                                                                                                     |
+| `map`         | string[]                                                 | yes      | Rows of equal length. Max 400×400.                                                                                                     |
+| `objects`     | object[]                                                 | no       | Everything that is not a tile.                                                                                                         |
+| `hint`        | string                                                   | no       | Toast shown for a few seconds on entry.                                                                                                |
 
 Validation rules are enforced by `npm run validate`; see
 [Validator](#validator) below.
@@ -88,12 +88,15 @@ Validation rules are enforced by `npm run validate`; see
 
 ### Built-in tile kinds
 
-| Kind     | Default char | Collision                                  | Drawn as          |
-| -------- | ------------ | ------------------------------------------ | ----------------- |
-| `solid`  | `#`          | Solid on all sides.                        | Grass-topped dirt |
-| `oneway` | `=`          | Solid only from above. Jump up through it. | Thin platform     |
-| `spike`  | `^`          | No collision; kills on overlap.            | Spikes            |
-| `spring` | `S`          | No collision; launches the player upward.  | Bounce pad        |
+| Kind     | Default char | Collision                                                  | Drawn as          |
+| -------- | ------------ | ---------------------------------------------------------- | ----------------- |
+| `solid`  | `#`          | Solid on all sides.                                        | Grass-topped dirt |
+| `oneway` | `=`          | Solid only from above. Jump up through it.                 | Thin platform     |
+| `spike`  | `^`          | No collision; kills on overlap.                            | Spikes            |
+| `spring` | `S`          | No collision; launches the player upward.                  | Bounce pad        |
+| `lava`   | `~`          | No collision; kills on overlap.                            | Glowing lava      |
+| `ice`    | `I`          | Solid, but slippery: low grip to start, turn and stop.     | Glossy ice block  |
+| `icicle` | `V`          | No collision; kills on overlap. Hangs from the tile above. | Ceiling icicles   |
 
 The character is yours to choose. `legend` is what gives it meaning, so you can
 use `X` for solid and `~` for spikes if that reads better to you.
@@ -102,7 +105,7 @@ use `X` for solid and `~` for spikes if that reads better to you.
 "legend": { "X": "solid", "~": "spike" }
 ```
 
-`spike` and `spring` become real entities when the level is built, so they
+`spike`, `spring`, `lava` and `icicle` become real entities when the level is built, so they
 already behave correctly without object entries.
 
 ### Authoring tips
@@ -131,13 +134,28 @@ passed through untouched — that is how each type gets its own options.
 
 ### Built-in types
 
-| Type              | Extra fields        | Behaviour                                            |
-| ----------------- | ------------------- | ---------------------------------------------------- |
-| `coin`            | —                   | Collectible worth 10 points. Bobs.                   |
-| `goal`            | —                   | Level exit. **Every level needs exactly one.**       |
-| `enemy.walker`    | —                   | Patrols, turns at walls and ledges. Stomp to defeat. |
-| `npc.keeper`      | `name`, `lines[]`   | Friendly NPC. Bumps into them to read dialogue.      |
-| `platform.moving` | `dx`, `dy`, `speed` | Glides back and forth. `dx`/`dy` are in tiles.       |
+| Type               | Extra fields               | Behaviour                                                                                                                                                      |
+| ------------------ | -------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `coin`             | —                          | Collectible worth 10 points. Bobs.                                                                                                                             |
+| `goal`             | —                          | Level exit. **Every level needs exactly one.**                                                                                                                 |
+| `enemy.walker`     | —                          | Patrols, turns at walls and ledges. Stomp to defeat.                                                                                                           |
+| `npc.keeper`       | `name`, `lines[]`          | Friendly NPC. Bumps into them to read dialogue.                                                                                                                |
+| `platform.moving`  | `dx`, `dy`, `speed`        | Glides back and forth. `dx`/`dy` are in tiles.                                                                                                                 |
+| `platform.crumble` | `holdMs`, `respawnMs`      | 2-tile ledge from `x` rightward. Shakes when stood on, drops, reforms.                                                                                         |
+| `hazard.rock`      | `period`, `delay`, `range` | Hangs, warns (shake + red floor shadow), then drops. `period` ms = rhythm; omit it to drop when the player is within `range` tiles. Deadly only while falling. |
+| `checkpoint`       | —                          | Banner. Touch to save your place: deaths respawn here and hearts refill to 3. `R` / pause restart clears it. Place above the floor like `goal`.                |
+
+`enemy.walker` also takes an optional `speed` (px/s, default 62).
+`platform.moving`, `platform.crumble` and `hazard.rock` take `"ice": true` for frozen
+art (looks only; only `ice` tiles are slippery).
+
+| Type            | Extra fields                                  | Behaviour                                                                                                                                                                                                                |
+| --------------- | --------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `crystal`       | —                                             | Rare pickup: counts as a coin, worth 100 points. Glows.                                                                                                                                                                  |
+| `zone.wind`     | `w`, `h`, `force`, `period`, `delay`, `storm` | Box of wind from `x,y`, `w`×`h` tiles. The player drifts at `force` px/s (+ right, − left). `period` ms makes it gust: blowing 55% of the cycle; chevrons flicker 0.6 s before a gust. `storm` adds heavy snow and haze. |
+| `deco.icefall`  | `h`                                           | Frozen waterfall, 2 tiles wide. No collision.                                                                                                                                                                            |
+| `deco.cave`     | `w`, `h`                                      | Dark ice-cave backdrop with glowing crystals. No collision.                                                                                                                                                              |
+| `deco.crystals` | —                                             | Glowing crystal cluster standing on the tile below. No collision.                                                                                                                                                        |
 
 Example with options:
 

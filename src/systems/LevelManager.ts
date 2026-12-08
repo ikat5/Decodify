@@ -2,9 +2,11 @@ import Phaser from 'phaser';
 import { DEPTH, GAME } from '@/config/game';
 import { createEntity } from '@/core/Registry';
 import { TEX } from '@/core/textures';
-import { levelHeight, levelWidth, kindForChar } from '@/data/legend';
+import { isSolidKind, levelHeight, levelWidth, kindForChar } from '@/data/legend';
 import { Spring } from '@/entities/Spring';
 import { Spikes } from '@/entities/Spikes';
+import { Lava } from '@/entities/Lava';
+import { resolveTheme } from '@/config/theme';
 import { tileCenter } from '@/utils/math';
 import type { GameScene } from '@/scenes/GameScene';
 import type { Goal } from '@/entities/Goal';
@@ -48,7 +50,13 @@ export class LevelManager {
 
     this.solids = scene.physics.add.staticGroup();
     this.oneways = scene.physics.add.staticGroup();
+    this.stone = resolveTheme(def.theme).stone === true;
+    this.snowy = resolveTheme(def.theme).ice === true;
   }
+
+  private readonly stone: boolean;
+  private readonly snowy: boolean;
+  private iceGrid = new Set<string>();
 
   build(): void {
     this.buildTiles();
@@ -70,6 +78,13 @@ export class LevelManager {
     return this.solidGrid.has(`${col},${row}`);
   }
 
+  /** Is the tile under this world position slippery ice? */
+  isIceAt(px: number, py: number): boolean {
+    const col = Math.floor(px / this.tileSize);
+    const row = Math.floor(py / this.tileSize);
+    return this.iceGrid.has(`${col},${row}`);
+  }
+
   private kindAt(x: number, y: number): TileKind | null {
     const row = this.def.map[y];
     if (!row) return null;
@@ -89,12 +104,20 @@ export class LevelManager {
         switch (kind) {
           case 'solid': {
             this.solidGrid.add(`${x},${y}`);
-            const exposedTop = this.kindAt(x, y - 1) !== 'solid';
-            this.scene.add
-              .image(px, py, exposedTop ? TEX.tileGrass : TEX.tileDirt)
-              .setDepth(DEPTH.tiles);
+            const exposedTop = !isSolidKind(this.kindAt(x, y - 1));
+            const top = this.stone ? TEX.tileStoneTop : this.snowy ? TEX.tileSnow : TEX.tileGrass;
+            const fill = this.stone ? TEX.tileStone : this.snowy ? TEX.tileFrost : TEX.tileDirt;
+            this.scene.add.image(px, py, exposedTop ? top : fill).setDepth(DEPTH.tiles);
             break;
           }
+          case 'ice':
+            this.solidGrid.add(`${x},${y}`);
+            this.iceGrid.add(`${x},${y}`);
+            this.scene.add.image(px, py, TEX.tileIce).setDepth(DEPTH.tiles);
+            break;
+          case 'icicle':
+            this.spawned.push(new Spikes(this.scene, px, py, true));
+            break;
           case 'oneway':
             this.scene.add.image(px, py, TEX.tileOneway).setDepth(DEPTH.oneway);
             break;
@@ -103,6 +126,9 @@ export class LevelManager {
             break;
           case 'spring':
             this.spawned.push(new Spring(this.scene, px, py));
+            break;
+          case 'lava':
+            this.spawned.push(new Lava(this.scene, px, py, this.kindAt(x, y - 1) !== 'lava'));
             break;
         }
       }
@@ -115,12 +141,16 @@ export class LevelManager {
    */
   private buildBodies(): void {
     for (let y = 0; y < this.heightTiles; y++) {
-      this.buildRunsInRow(y, 'solid', false);
-      this.buildRunsInRow(y, 'oneway', true);
+      this.buildRunsInRow(y, isSolidKind, false);
+      this.buildRunsInRow(y, (kind) => kind === 'oneway', true);
     }
   }
 
-  private buildRunsInRow(y: number, kind: TileKind, oneWay: boolean): void {
+  private buildRunsInRow(
+    y: number,
+    matchKind: (kind: TileKind | null) => boolean,
+    oneWay: boolean,
+  ): void {
     let runStart = -1;
 
     const close = (endExclusive: number) => {
@@ -146,7 +176,7 @@ export class LevelManager {
     };
 
     for (let x = 0; x <= this.widthTiles; x++) {
-      const matches = x < this.widthTiles && this.kindAt(x, y) === kind;
+      const matches = x < this.widthTiles && matchKind(this.kindAt(x, y));
       if (matches && runStart < 0) runStart = x;
       if (!matches) close(x);
     }

@@ -35,6 +35,11 @@ export const TUNING = {
   /** How early a jump press is remembered before landing, ms. */
   jumpBufferMs: 130,
 
+  /** Ground acceleration on ice, as a fraction of runAccel. Lower = slidier starts and turns. */
+  iceAccel: 0.35,
+  /** Ground deceleration on ice, as a fraction of runDecel. Lower = longer slides. */
+  iceDecel: 0.1,
+
   /** Upward speed after stomping an enemy, px/s. */
   stompBounce: 430,
   /** Upward speed from a spring, px/s. */
@@ -77,6 +82,8 @@ export const TUNING_META: Record<TuningKey, TuningMeta> = {
   jumpCut: { label: 'jump cut', step: 0.05, min: 0.1, max: 1 },
   coyoteMs: { label: 'coyote time (ms)', step: 10, min: 0, max: 300 },
   jumpBufferMs: { label: 'jump buffer (ms)', step: 10, min: 0, max: 300 },
+  iceAccel: { label: 'ice grip (accel x)', step: 0.05, min: 0.05, max: 1 },
+  iceDecel: { label: 'ice grip (stop x)', step: 0.02, min: 0.02, max: 1 },
   stompBounce: { label: 'stomp bounce', step: 10, min: 0, max: 900 },
   springVelocity: { label: 'spring power', step: 20, min: 0, max: 1800 },
   invulnMs: { label: 'invuln time (ms)', step: 100, min: 0, max: 4000 },

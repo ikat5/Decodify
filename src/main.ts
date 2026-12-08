@@ -10,6 +10,8 @@ import { HudScene } from '@/scenes/HudScene';
 import { LevelSelectScene } from '@/scenes/LevelSelectScene';
 import { PauseScene } from '@/scenes/PauseScene';
 import { ResultScene } from '@/scenes/ResultScene';
+import { WORLDS } from '@/levels/worlds';
+import { save } from '@/systems/SaveManager';
 
 const config: Phaser.Types.Core.GameConfig = {
   type: Phaser.AUTO,
@@ -42,6 +44,11 @@ const config: Phaser.Types.Core.GameConfig = {
     ResultScene,
   ],
 };
+
+// Dev server only: every level is open so you can jump straight to the one you are building.
+// Production builds keep normal progression (finish a level to unlock the next).
+if (import.meta.env.DEV)
+  save.unlockAll(WORLDS.flatMap((world) => world.levels.map((level) => level.id)));
 
 const game = new Phaser.Game(config);
 

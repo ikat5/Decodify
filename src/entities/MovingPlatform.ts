@@ -10,6 +10,8 @@ export interface MovingPlatformOptions {
   dy?: number;
   /** Average travel speed, px/s. */
   speed?: number;
+  /** Draw as a slab of ice. Looks only; it is not slippery. */
+  ice?: boolean;
 }
 
 /**
@@ -24,7 +26,7 @@ export class MovingPlatform extends Phaser.Physics.Arcade.Image {
   declare body: Phaser.Physics.Arcade.Body;
 
   constructor(scene: GameScene, x: number, y: number, options: MovingPlatformOptions = {}) {
-    super(scene, x, y, TEX.platform);
+    super(scene, x, y, options.ice ? TEX.platformIce : TEX.platform);
     scene.add.existing(this);
     scene.physics.add.existing(this);
     this.setDepth(DEPTH.platforms);

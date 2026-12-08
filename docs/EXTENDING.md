@@ -350,9 +350,10 @@ new art.
 
 ## 8. Audio
 
-The base game is silent: no `AudioManager`, no mute key, no files. Adding sound
-is [challenge 11](CHALLENGES.md#challenge-11--give-it-a-voice), an opt-in rather
-than a gap. The seams:
+The base game ships only tiny synthesized effects (`src/core/sfx.ts`: jump,
+coin, stomp, checkpoint, …) built with Web Audio, with no files and no music. Real
+audio is [challenge 11](CHALLENGES.md#challenge-11--give-it-a-voice), an opt-in
+rather than a gap. The seams:
 
 1. put files in `public/audio/`,
 2. load them in `PreloadScene`,

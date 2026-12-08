@@ -4,14 +4,17 @@ import { TUNING } from '@/config/physics';
 import { resolveTheme } from '@/config/theme';
 import { createBackground } from '@/core/background';
 import { bus } from '@/core/EventBus';
+import { sfx } from '@/core/sfx';
 import { TEX } from '@/core/textures';
 import { createPlayer } from '@/content/player';
+import type { Checkpoint } from '@/entities/Checkpoint';
 import type { Coin } from '@/entities/Coin';
 import type { Enemy } from '@/entities/Enemy';
 import type { MovingPlatform } from '@/entities/MovingPlatform';
 import type { Npc } from '@/entities/Npc';
 import type { Player } from '@/entities/Player';
 import type { Spring } from '@/entities/Spring';
+import type { WindZone } from '@/entities/WindZone';
 import { getLevel, nextLevel } from '@/levels/worlds';
 import { gameState } from '@/systems/GameState';
 import { input } from '@/systems/InputManager';
@@ -27,6 +30,9 @@ export interface WorldGroups {
   springs: Phaser.Physics.Arcade.StaticGroup;
   hazards: Phaser.Physics.Arcade.StaticGroup;
   platforms: Phaser.Physics.Arcade.Group;
+  /** Moving hazards (falling rocks). Deadly on overlap while their body is enabled. */
+  dangers: Phaser.Physics.Arcade.Group;
+  checkpoints: Phaser.Physics.Arcade.StaticGroup;
 }
 
 interface GameSceneData {
@@ -45,12 +51,18 @@ export class GameScene extends Phaser.Scene {
   level!: LevelManager;
   player!: Player;
   levelDef!: LevelDef;
+  /** Wind zones in this level; they register themselves when built. */
+  windZones: WindZone[] = [];
 
   private finished = false;
   private dying = false;
   private tuning?: TuningPanel;
   /** Last-seen platform positions, so we can compute their per-frame motion. */
   private platformPrev = new Map<MovingPlatform, { x: number; y: number }>();
+  /** For landing/takeoff dust: grounded state and fall speed last frame. */
+  private wasGrounded = true;
+  private lastVy = 0;
+  private dustTint = 0xd8c8b0;
 
   constructor() {
     super(SCENES.GAME);
@@ -68,12 +80,16 @@ export class GameScene extends Phaser.Scene {
     this.finished = false;
     this.dying = false;
     this.platformPrev.clear();
+    this.windZones = [];
+    this.wasGrounded = true;
+    this.lastVy = 0;
     gameState.startLevel(def.id);
     input.clearTransient();
 
     this.physics.world.gravity.y = TUNING.gravity;
 
     const theme = resolveTheme(def.theme);
+    this.dustTint = theme.ice ? 0xf2f9ff : 0xd8c8b0;
     createBackground(this, theme, (def.map[0]?.length ?? 0) * GAME.TILE_SIZE);
 
     this.groups = {
@@ -83,12 +99,16 @@ export class GameScene extends Phaser.Scene {
       springs: this.physics.add.staticGroup(),
       hazards: this.physics.add.staticGroup(),
       platforms: this.physics.add.group({ allowGravity: false }),
+      dangers: this.physics.add.group({ allowGravity: false }),
+      checkpoints: this.physics.add.staticGroup(),
     };
 
     this.level = new LevelManager(this, def);
     this.level.build();
 
-    const spawn = this.level.tileToWorld(def.playerStart.x, def.playerStart.y);
+    // After a death, respawn at the last checkpoint touched in this level.
+    const spawn =
+      gameState.checkpoint ?? this.level.tileToWorld(def.playerStart.x, def.playerStart.y);
     this.player = createPlayer(this, spawn.x, spawn.y);
 
     this.setupCamera();
@@ -124,8 +144,14 @@ export class GameScene extends Phaser.Scene {
 
     if (this.finished || this.dying) return;
 
+    for (const zone of this.windZones) zone.tick(time);
+    this.player.wind = this.windZones.reduce(
+      (sum, zone) => sum + zone.forceAt(this.player.x, this.player.y),
+      0,
+    );
     this.player.update(time, delta);
     this.carryRiders();
+    this.footFeedback();
 
     if (this.player.y > this.level.heightPx + 120) this.killPlayer();
   }
@@ -162,6 +188,14 @@ export class GameScene extends Phaser.Scene {
       this.killPlayer();
     });
 
+    this.physics.add.overlap(this.player, this.groups.dangers, () => {
+      this.killPlayer();
+    });
+
+    this.physics.add.overlap(this.player, this.groups.checkpoints, (_p, object) => {
+      this.handleCheckpoint(object as Checkpoint);
+    });
+
     this.physics.add.overlap(this.player, this.groups.springs, (_p, object) => {
       this.handleSpring(object as Spring);
     });
@@ -181,7 +215,9 @@ export class GameScene extends Phaser.Scene {
     this.input.keyboard?.on('keydown-ESC', () => this.pauseGame());
     this.input.keyboard?.on('keydown-P', () => this.pauseGame());
     this.input.keyboard?.on('keydown-R', () => {
-      if (!this.finished) this.scene.restart({ levelId: this.levelDef.id });
+      if (this.finished) return;
+      gameState.clearCheckpoint();
+      this.scene.restart({ levelId: this.levelDef.id });
     });
     this.input.keyboard?.on('keydown-BACKTICK', () => {
       if (!this.tuning) this.tuning = new TuningPanel(this);
@@ -194,6 +230,13 @@ export class GameScene extends Phaser.Scene {
   private handleCoin(coin: Coin): void {
     if (!coin.collect()) return;
     gameState.addCoin();
+    if (coin.bonus > 0) {
+      gameState.addScore(coin.bonus);
+      sfx(this, 'crystal');
+      this.burst(coin.x, coin.y, 0x6fd3ff, 12);
+      return;
+    }
+    sfx(this, 'coin');
     this.burst(coin.x, coin.y, 0xffd166, 6);
   }
 
@@ -207,12 +250,14 @@ export class GameScene extends Phaser.Scene {
       enemy.kill();
       player.bounce();
       gameState.addScore(enemy.points);
+      sfx(this, 'stomp');
       this.burst(enemy.x, enemy.y, 0x9a6cff, 8);
       this.cameras.main.shake(70, 0.0035);
       return;
     }
 
     if (!player.hurt(enemy.x, this.time.now)) return;
+    sfx(this, 'hurt');
     this.burst(player.x, player.y, 0xff6b6b, 5);
     if (!gameState.loseLife()) this.gameOver();
   }
@@ -223,7 +268,17 @@ export class GameScene extends Phaser.Scene {
     if (player.body.velocity.y < -50 || !spring.canTrigger()) return;
     spring.trigger();
     player.springBounce();
+    sfx(this, 'spring');
     this.burst(spring.x, spring.y - 8, 0xff8ba5, 6);
+  }
+
+  private handleCheckpoint(checkpoint: Checkpoint): void {
+    if (this.dying || !checkpoint.activate()) return;
+    gameState.refillLives();
+    sfx(this, 'checkpoint');
+    this.burst(checkpoint.x, checkpoint.y - 48, 0x7ef2d0, 14);
+    this.cameras.main.flash(120, 126, 242, 208);
+    bus.emit('toast', { text: 'Checkpoint! Hearts restored.' });
   }
 
   /* ------------------------------------------------------------- state */
@@ -233,6 +288,7 @@ export class GameScene extends Phaser.Scene {
     this.dying = true;
 
     this.player.kill();
+    sfx(this, 'die');
     const alive = gameState.loseLife();
     this.cameras.main.shake(140, 0.009);
 
@@ -269,10 +325,17 @@ export class GameScene extends Phaser.Scene {
       lives: gameState.lives,
     });
 
+    sfx(this, 'complete');
     this.burst(this.player.x, this.player.y - 24, 0x7ef2d0, 18);
     this.cameras.main.flash(180, 255, 255, 255);
+    [0xffd166, 0xef476f, 0x9a6cff].forEach((tint, i) => {
+      this.time.delayedCall(120 + i * 140, () =>
+        this.burst(this.player.x + (i - 1) * 40, this.player.y - 60, tint, 14),
+      );
+    });
+    this.cameras.main.zoomTo(1.12, 500, 'Sine.easeOut');
 
-    this.time.delayedCall(550, () => this.finishRun('complete'));
+    this.time.delayedCall(700, () => this.finishRun('complete'));
   }
 
   private finishRun(outcome: RunResult['outcome']): void {
@@ -338,7 +401,37 @@ export class GameScene extends Phaser.Scene {
 
   /* ------------------------------------------------------------ effects */
 
-  private burst(x: number, y: number, tint: number, quantity: number): void {
+  /** Puffs of dust on takeoff and on hard landings. Cosmetic only. */
+  private footFeedback(): void {
+    const body = this.player.body;
+    const grounded = body.blocked.down;
+    if (grounded && !this.wasGrounded && this.lastVy > 280) {
+      this.dust(this.lastVy > 600 ? 7 : 4);
+      sfx(this, 'land', 0.04);
+    } else if (!grounded && this.wasGrounded && body.velocity.y < -300) {
+      this.dust(3);
+    }
+    this.wasGrounded = grounded;
+    this.lastVy = body.velocity.y;
+  }
+
+  private dust(quantity: number): void {
+    const emitter = this.add.particles(this.player.x, this.player.body.bottom - 2, TEX.particle, {
+      speed: { min: 30, max: 90 },
+      angle: { min: 190, max: 350 },
+      lifespan: 320,
+      gravityY: 200,
+      scale: { start: 0.6, end: 0 },
+      alpha: { start: 0.8, end: 0 },
+      tint: this.dustTint,
+      emitting: false,
+    });
+    emitter.setDepth(DEPTH.effects);
+    emitter.explode(quantity);
+    this.time.delayedCall(500, () => emitter.destroy());
+  }
+
+  burst(x: number, y: number, tint: number, quantity: number): void {
     const emitter = this.add.particles(x, y, TEX.particle, {
       speed: { min: 60, max: 190 },
       angle: { min: 200, max: 340 },

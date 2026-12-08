@@ -13,6 +13,8 @@ export class Coin extends Phaser.Physics.Arcade.Image {
   declare body: Phaser.Physics.Arcade.Body;
 
   collected = false;
+  /** Extra score on top of the usual 10 (crystals use this). */
+  bonus = 0;
 
   constructor(scene: GameScene, x: number, y: number) {
     super(scene, x, y, TEX.coin);

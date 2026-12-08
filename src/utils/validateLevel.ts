@@ -1,4 +1,4 @@
-import { EMPTY_CHARS, TILE_KINDS, kindForChar } from '../data/legend';
+import { EMPTY_CHARS, TILE_KINDS, isSolidKind, kindForChar } from '../data/legend';
 import type { LevelDef, SpawnSpec, TileKind } from '../types';
 
 export interface ValidationResult {
@@ -106,7 +106,7 @@ export function validateLevel(raw: unknown, source = '<level>'): ValidationResul
     fail('`playerStart` is outside the map');
   } else {
     const startChar = rows[Math.floor(start.y)]?.[Math.floor(start.x)] ?? '.';
-    if (kindForChar(level as LevelDef, startChar) === 'solid') {
+    if (isSolidKind(kindForChar(level as LevelDef, startChar))) {
       fail('`playerStart` is inside a solid tile');
     }
   }

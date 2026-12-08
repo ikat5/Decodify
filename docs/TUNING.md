@@ -61,23 +61,25 @@ If a value feels good locally but wrong on a fresh load, it is still only in
 
 ## Every knob
 
-| Key              | Default | What it does                                                    | If you raise it…                                                                           |
-| ---------------- | ------- | --------------------------------------------------------------- | ------------------------------------------------------------------------------------------ |
-| `gravity`        | 1900    | Downward acceleration, px/s².                                   | Snappier falls, shorter jumps.                                                             |
-| `maxFall`        | 900     | Terminal fall speed, px/s.                                      | Faster, heavier falls; harder to react.                                                    |
-| `runAccel`       | 2400    | Ground acceleration toward top speed, px/s².                    | Reaches top speed faster; twitchier.                                                       |
-| `runDecel`       | 3000    | Ground deceleration when no direction is held, px/s².           | Stops faster; more “sticky”.                                                               |
-| `airAccel`       | 1700    | Acceleration while airborne, px/s².                             | More mid-air control.                                                                      |
-| `maxRun`         | 265     | Top horizontal speed, px/s.                                     | Faster movement; levels feel smaller.                                                      |
-| `jumpVelocity`   | 650     | Instant upward speed on jump, px/s.                             | Taller jump.                                                                               |
-| `jumpCut`        | 0.45    | Multiplier applied to upward speed when jump is released early. | Smaller multiplier = bigger difference between tap and hold; `1` disables variable height. |
-| `coyoteMs`       | 110     | Grace window to jump after walking off a ledge, ms.             | More forgiving edges.                                                                      |
-| `jumpBufferMs`   | 130     | How early a jump press is remembered before landing, ms.        | More forgiving landings.                                                                   |
-| `stompBounce`    | 430     | Upward speed after stomping an enemy, px/s.                     | Bigger bounce chains.                                                                      |
-| `springVelocity` | 1000    | Upward speed from a spring, px/s.                               | Higher launches.                                                                           |
-| `invulnMs`       | 1200    | Invulnerability after a hit, ms.                                | More forgiving after mistakes.                                                             |
-| `knockbackX`     | 210     | Horizontal knockback away from a hit, px/s.                     | More dramatic hits; can throw you into pits.                                               |
-| `knockbackY`     | 300     | Upward knockback when hit, px/s.                                | More “popped up” feel.                                                                     |
+| Key              | Default | What it does                                                     | If you raise it…                                                                           |
+| ---------------- | ------- | ---------------------------------------------------------------- | ------------------------------------------------------------------------------------------ |
+| `gravity`        | 1900    | Downward acceleration, px/s².                                    | Snappier falls, shorter jumps.                                                             |
+| `maxFall`        | 900     | Terminal fall speed, px/s.                                       | Faster, heavier falls; harder to react.                                                    |
+| `runAccel`       | 2400    | Ground acceleration toward top speed, px/s².                     | Reaches top speed faster; twitchier.                                                       |
+| `runDecel`       | 3000    | Ground deceleration when no direction is held, px/s².            | Stops faster; more “sticky”.                                                               |
+| `airAccel`       | 1700    | Acceleration while airborne, px/s².                              | More mid-air control.                                                                      |
+| `maxRun`         | 265     | Top horizontal speed, px/s.                                      | Faster movement; levels feel smaller.                                                      |
+| `jumpVelocity`   | 650     | Instant upward speed on jump, px/s.                              | Taller jump.                                                                               |
+| `jumpCut`        | 0.45    | Multiplier applied to upward speed when jump is released early.  | Smaller multiplier = bigger difference between tap and hold; `1` disables variable height. |
+| `coyoteMs`       | 110     | Grace window to jump after walking off a ledge, ms.              | More forgiving edges.                                                                      |
+| `jumpBufferMs`   | 130     | How early a jump press is remembered before landing, ms.         | More forgiving landings.                                                                   |
+| `stompBounce`    | 430     | Upward speed after stomping an enemy, px/s.                      | Bigger bounce chains.                                                                      |
+| `springVelocity` | 1000    | Upward speed from a spring, px/s.                                | Higher launches.                                                                           |
+| `invulnMs`       | 1200    | Invulnerability after a hit, ms.                                 | More forgiving after mistakes.                                                             |
+| `knockbackX`     | 210     | Horizontal knockback away from a hit, px/s.                      | More dramatic hits; can throw you into pits.                                               |
+| `knockbackY`     | 300     | Upward knockback when hit, px/s.                                 | More “popped up” feel.                                                                     |
+| `iceAccel`       | 0.35    | Ground acceleration on `ice` tiles, as a fraction of `runAccel`. | Grippier starts and turns on ice.                                                          |
+| `iceDecel`       | 0.1     | Ground deceleration on `ice` tiles, as a fraction of `runDecel`. | Shorter slides on ice.                                                                     |
 
 ### The jump-height formula
 

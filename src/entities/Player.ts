@@ -1,9 +1,11 @@
 import Phaser from 'phaser';
 import { DEPTH } from '@/config/game';
 import { TUNING } from '@/config/physics';
+import { sfx } from '@/core/sfx';
 import { input } from '@/systems/InputManager';
 import { approach } from '@/utils/math';
 import type { PlayerSpec } from '@/content/player';
+import type { GameScene } from '@/scenes/GameScene';
 
 export const PLAYER_ANIM = {
   idle: 'player-idle',
@@ -32,6 +34,8 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
 
   readonly spec: PlayerSpec;
   dead = false;
+  /** Horizontal wind speed pushing the player, px/s. The scene sets it every frame. */
+  wind = 0;
 
   private coyote = 0;
   private buffer = 0;
@@ -77,9 +81,14 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
     else this.buffer = Math.max(0, this.buffer - delta);
 
     // --- horizontal movement -------------------------------------------
+    // Wind shifts the speed you settle at; ice scales down ground grip.
+    // Standing still on firm ground grips against the wind, so there is always a safe place to wait.
     const dir = (input.right ? 1 : 0) - (input.left ? 1 : 0);
-    const target = dir * TUNING.maxRun;
-    const accel = onGround ? (dir !== 0 ? TUNING.runAccel : TUNING.runDecel) : TUNING.airAccel;
+    const icy = onGround && this.onIce();
+    const wind = onGround && dir === 0 && !icy ? 0 : this.wind;
+    const target = dir * TUNING.maxRun + wind;
+    let accel = onGround ? (dir !== 0 ? TUNING.runAccel : TUNING.runDecel) : TUNING.airAccel;
+    if (icy) accel *= dir !== 0 ? TUNING.iceAccel : TUNING.iceDecel;
     this.body.setVelocityX(approach(this.body.velocity.x, target, accel * dt));
 
     if (dir !== 0) {
@@ -93,6 +102,7 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
     if (this.buffer > 0) {
       if (this.coyote > 0) {
         this.body.setVelocityY(-TUNING.jumpVelocity);
+        sfx(this.scene, 'jump', 0.05);
         this.buffer = 0;
         this.coyote = 0;
         this.jumpCutDone = false;
@@ -120,6 +130,14 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
 
     // --- invulnerability blink -------------------------------------------
     this.setAlpha(this.isInvulnerable(time) ? 0.45 + 0.25 * Math.sin(time / 55) : 1);
+  }
+
+  /** True when either foot is on an `ice` tile. */
+  onIce(): boolean {
+    const level = (this.scene as GameScene).level;
+    if (!level) return false;
+    const y = this.body.bottom + 2;
+    return level.isIceAt(this.body.left + 2, y) || level.isIceAt(this.body.right - 2, y);
   }
 
   /** A stomp bounce. Refills the jump so chaining feels good. */
